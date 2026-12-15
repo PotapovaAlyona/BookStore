@@ -1,0 +1,5 @@
+build/
+backup_old/
+cmake-build-*/
+*.dat
+*.bak
