@@ -636,13 +636,13 @@ void MainWindow::removeCheapBooks()
     }
 
     try {
-        store_.removeBooksCheaperThan(50.0);
-        refreshBooksTable();
+        const int removedCount = store_.removeBooksCheaperThan(50.0);
+refreshBooksTable();
 
-        QMessageBox::information(
-            this,
-            QStringLiteral("Операция выполнена"),
-            QStringLiteral("Обработка книг дешевле 50 рублей завершена."));
+QMessageBox::information(
+    this,
+    QStringLiteral("Операция выполнена"),
+    QStringLiteral("Удалено записей: %1.").arg(removedCount));
     } catch (const std::exception& error) {
         showBookActionError(this, error);
     }
