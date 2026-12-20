@@ -19,7 +19,7 @@ constexpr int HmacBlockSize = 64;
 constexpr quint32 PasswordIterations = 150000;
 constexpr quint32 MinAllowedIterations = 10000;
 constexpr quint32 MaxAllowedIterations = 1000000;
-constexpr quint32 MaxAccountCount = 150;
+constexpr quint32 MaxAccountCount = 10000;
 constexpr quint32 MaxStoredAccountCount = 10000;
 
 
