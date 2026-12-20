@@ -10,9 +10,85 @@
 #include <QStandardPaths>
 #include <QWidget>
 #include <exception>
+#include <QEvent>
+#include <QFontMetrics>
+#include <QInputDialog>
+#include <QTimer>
+#include <QObject>
+#include <algorithm>
+#include <QLayout>
+#include <QGridLayout>
+#include <QSpacerItem>
+#include <QSizePolicy>
+#include <QVariant>
+
+class DialogWidthFilter : public QObject
+{
+protected:
+    bool eventFilter(QObject* object, QEvent* event) override
+    {
+        if (event->type() == QEvent::Show ||
+            event->type() == QEvent::LayoutRequest) {
+
+            auto* dialog = qobject_cast<QDialog*>(object);
+
+            if (dialog &&
+                (qobject_cast<QInputDialog*>(dialog) ||
+                 qobject_cast<QMessageBox*>(dialog))) {
+
+                auto* layout = dialog->layout();
+
+                if (layout &&
+                    !layout->property("wideDialog").toBool()) {
+
+                    layout->setProperty("wideDialog", true);
+
+                    int width = std::max(
+                        500,
+                        QFontMetrics(dialog->font())
+                            .horizontalAdvance(
+                                dialog->windowTitle()) + 160
+                    );
+
+                    auto* spacer = new QSpacerItem(
+                        width, 0,
+                        QSizePolicy::Minimum,
+                        QSizePolicy::Fixed
+                    );
+
+                    if (auto* grid =
+                            qobject_cast<QGridLayout*>(layout)) {
+
+                        grid->addItem(
+                            spacer,
+                            grid->rowCount(),
+                            0,
+                            1,
+                            grid->columnCount()
+                        );
+                    } else {
+                        layout->addItem(spacer);
+                    }
+
+                    layout->invalidate();
+
+                    QTimer::singleShot(0, dialog, [dialog, width]() {
+                        if (dialog->width() < width) {
+                            dialog->setFixedWidth(width);
+                        }
+                    });
+                }
+            }
+        }
+
+        return QObject::eventFilter(object, event);
+    }
+};
 
 int main(int argc, char* argv[]){
     QApplication app(argc, argv);
+    DialogWidthFilter dialogWidthFilter;
+    app.installEventFilter(&dialogWidthFilter); 
     // После выхода из аккаунта снова показать окно авторизации.
     app.setQuitOnLastWindowClosed(false);
     app.setApplicationName(QStringLiteral("BookStore"));
