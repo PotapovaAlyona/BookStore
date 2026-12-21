@@ -14,9 +14,7 @@ namespace bookstore{
 static void ensureParentDirectoryExists(const QString& filePath){
     const QFileInfo fileInfo(filePath);
     QDir parentDirectory(fileInfo.absolutePath());
-
-    if (!parentDirectory.exists() && !parentDirectory.mkpath(QStringLiteral(".")))
-    {
+    if (!parentDirectory.exists() && !parentDirectory.mkpath(QStringLiteral("."))){
         throw runtime_error("Не удалось создать папку для файла данных.");
     }
 }
@@ -65,8 +63,7 @@ static void commitOutputFile(QSaveFile& file){
 }
 
 BinaryStore::BinaryStore(const QString& booksFilePath, const QString& selectedFilePath) : booksFilePath_(booksFilePath), selectedFilePath_(selectedFilePath){
-    if (booksFilePath_.trimmed().isEmpty() || selectedFilePath_.trimmed().isEmpty())
-    {
+    if (booksFilePath_.trimmed().isEmpty() || selectedFilePath_.trimmed().isEmpty()){
         throw invalid_argument("Пути к файлам данных не должны быть пустыми.");
     }
 
@@ -122,23 +119,18 @@ void BinaryStore::visitBooks(const function<void(const Book&)>& visitor) const
 
 QVector<Book> BinaryStore::readAll() const{
     QVector<Book> books;
-
     visitBooks([&books](const Book& book){
             books.append(book);
         });
-
     return books;
 }
 
-bool BinaryStore::findByInventoryNumber(int inventoryNumber, Book* result) const
-{
+bool BinaryStore::findByInventoryNumber(int inventoryNumber, Book* result) const{
     validateInventoryNumberForSearch(inventoryNumber);
     bool found = false;
-
     visitBooks([inventoryNumber, result, &found](const Book& book){
             if (book.inventoryNumber == inventoryNumber){
                 found = true;
-
                 if (result != nullptr){
                     *result = book;
                 }
@@ -147,27 +139,22 @@ bool BinaryStore::findByInventoryNumber(int inventoryNumber, Book* result) const
     return found;
 }
 
-QVector<int> BinaryStore::inventoryNumbersWithPriceAtLeast(double minimumPrice) const
-{
+QVector<int> BinaryStore::inventoryNumbersWithPriceAtLeast(double minimumPrice) const{
     validateNonNegativeNumber(minimumPrice, "Порог цены должен быть конечным неотрицательным числом.");
-
     QVector<int> inventoryNumbers;
-
     visitBooks([minimumPrice, &inventoryNumbers](const Book& book){
             if (book.price >= minimumPrice){
                 inventoryNumbers.append(book.inventoryNumber);
             }
         });
-
     return inventoryNumbers;
 }
 
 void BinaryStore::add(const Book& book){
     book.validate();
-
     if (findByInventoryNumber(book.inventoryNumber)){
         throw runtime_error("Книга с таким инвентарным номером уже существует.");
-    }
+}
 
     createBackupIfFileExists(booksFilePath_);
     ensureParentDirectoryExists(booksFilePath_);
@@ -196,12 +183,9 @@ void BinaryStore::add(const Book& book){
     BinaryCodec::writeBook(outputStream, book);
     commitOutputFile(outputFile);
 }
-bool BinaryStore::changeTitle(int inventoryNumber, const QString& newTitle)
-{
+bool BinaryStore::changeTitle(int inventoryNumber, const QString& newTitle){
     validateInventoryNumberForSearch(inventoryNumber);
-
     Book existingBook;
-
     if (!findByInventoryNumber(inventoryNumber, &existingBook)){
         return false;
     }
@@ -272,8 +256,7 @@ bool BinaryStore::removeBookByInventoryNumber(int inventoryNumber){
     return true;
 }
 
-bool BinaryStore::changePrice(int inventoryNumber, double newPrice)
-{
+bool BinaryStore::changePrice(int inventoryNumber, double newPrice){
     validateInventoryNumberForSearch(inventoryNumber);
     validateNonNegativeNumber(newPrice, "Новая цена должна быть конечным неотрицательным числом.");
     if (!findByInventoryNumber(inventoryNumber)){

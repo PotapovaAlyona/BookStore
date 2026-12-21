@@ -22,49 +22,23 @@
 #include <QSizePolicy>
 #include <QVariant>
 
-class DialogWidthFilter : public QObject
-{
+class DialogWidthFilter : public QObject{
 protected:
-    bool eventFilter(QObject* object, QEvent* event) override
-    {
+    bool eventFilter(QObject* object, QEvent* event) override{
         if (event->type() == QEvent::Show ||
             event->type() == QEvent::LayoutRequest) {
 
             auto* dialog = qobject_cast<QDialog*>(object);
 
-            if (dialog &&
-                (qobject_cast<QInputDialog*>(dialog) ||
-                 qobject_cast<QMessageBox*>(dialog))) {
-
+            if (dialog && (qobject_cast<QInputDialog*>(dialog) || qobject_cast<QMessageBox*>(dialog))) {
                 auto* layout = dialog->layout();
-
-                if (layout &&
-                    !layout->property("wideDialog").toBool()) {
-
+                if (layout && !layout->property("wideDialog").toBool()) {
                     layout->setProperty("wideDialog", true);
+                    int width = std::max(500,QFontMetrics(dialog->font()).horizontalAdvance(dialog->windowTitle()) + 160);
+                    auto* spacer = new QSpacerItem(width, 0, QSizePolicy::Minimum, QSizePolicy::Fixed);
 
-                    int width = std::max(
-                        500,
-                        QFontMetrics(dialog->font())
-                            .horizontalAdvance(
-                                dialog->windowTitle()) + 160
-                    );
-
-                    auto* spacer = new QSpacerItem(
-                        width, 0,
-                        QSizePolicy::Minimum,
-                        QSizePolicy::Fixed
-                    );
-
-                    if (auto* grid =
-                            qobject_cast<QGridLayout*>(layout)) {
-
-                        grid->addItem(
-                            spacer,
-                            grid->rowCount(),
-                            0,
-                            1,
-                            grid->columnCount()
+                    if (auto* grid = qobject_cast<QGridLayout*>(layout)) {
+                        grid->addItem(spacer, grid->rowCount(), 0, 1, grid->columnCount()
                         );
                     } else {
                         layout->addItem(spacer);
@@ -80,7 +54,6 @@ protected:
                 }
             }
         }
-
         return QObject::eventFilter(object, event);
     }
 };

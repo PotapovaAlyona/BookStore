@@ -8,12 +8,10 @@ namespace bookstore{
 class BinaryStore final{
 public:
     BinaryStore(const QString& booksFilePath, const QString& selectedFilePath);
-
     const QString& booksFilePath() const;
     const QString& selectedFilePath() const;
 
     bool exists() const;
-
     void createEmpty();
 
     // Используется для отображения записей в таблице интерфейса.

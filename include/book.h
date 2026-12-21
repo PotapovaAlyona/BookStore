@@ -11,8 +11,7 @@ struct Book{
     QString availabilityText() const;
 };
 
-struct SelectedBook
-{
+struct SelectedBook{
     int inventoryNumber = 0;
     QString title;
     bool isInStore = true;

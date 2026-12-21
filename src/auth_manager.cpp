@@ -37,8 +37,7 @@ QByteArray readExact(QDataStream& stream, int byteCount){QByteArray result(byteC
     return result;
 }
 
-void writeExact(QDataStream& stream, const QByteArray& data, const char* errorMessage)
-{
+void writeExact(QDataStream& stream, const QByteArray& data, const char* errorMessage){
     if (stream.writeRawData(data.constData(), data.size()) != data.size()){
         throw runtime_error(errorMessage);
     }
@@ -50,8 +49,7 @@ QByteArray hmacSha256(const QByteArray& key, const QByteArray& message){
         normalizedKey = QCryptographicHash::hash(normalizedKey, QCryptographicHash::Sha256);
     }
 
-    if (normalizedKey.size() < HmacBlockSize)
-    {
+    if (normalizedKey.size() < HmacBlockSize){
         normalizedKey.append(QByteArray(HmacBlockSize - normalizedKey.size(), '\0'));
     }
 
@@ -60,19 +58,15 @@ QByteArray hmacSha256(const QByteArray& key, const QByteArray& message){
 
     for (int index = 0; index < HmacBlockSize; ++index){
         const unsigned char keyByte = static_cast<unsigned char>(normalizedKey.at(index));
-
         innerKey[index] = static_cast<char>(keyByte ^ 0x36);
         outerKey[index] = static_cast<char>(keyByte ^ 0x5c);
     }
 
     QByteArray innerData = innerKey;
     innerData.append(message);
-
     const QByteArray innerHash = QCryptographicHash::hash(innerData, QCryptographicHash::Sha256);
-
     QByteArray outerData = outerKey;
     outerData.append(innerHash);
-
     return QCryptographicHash::hash(outerData, QCryptographicHash::Sha256);
 }
 
@@ -97,7 +91,6 @@ QByteArray derivePasswordHash(const QString& password, const QByteArray& salt, q
     firstBlockInput.append(char(1));
 
     QByteArray current = hmacSha256(passwordBytes, firstBlockInput);
-
     QByteArray result = current;
 
     for (quint32 iteration = 1; iteration < iterations; ++iteration){
@@ -140,7 +133,6 @@ void validateLogin(const QString& login){
 
 void validatePassword(const QString& password){
     const QByteArray passwordBytes = password.toUtf8();
-
     if (password.size() < 8){
         throw runtime_error("Пароль должен содержать не менее 8 символов.");
     }
@@ -157,7 +149,6 @@ void configureStream(QDataStream& stream){
 void readAccountRecord(QDataStream& stream, AccountRecord& account){
     quint32 loginByteCount = 0;
     stream >> loginByteCount;
-
     if (stream.status() != QDataStream::Ok || loginByteCount == 0 || loginByteCount > 128){
         throw runtime_error("Файл учётных записей повреждён: неверная длина логина.");
     }
@@ -207,38 +198,32 @@ QVector<AccountRecord> readAccounts(const QString& filePath){
         quint32 accountCount = 0;
         stream >> accountCount;
 
-        if (stream.status() != QDataStream::Ok|| accountCount > MaxStoredAccountCount)
-        {
+        if (stream.status() != QDataStream::Ok|| accountCount > MaxStoredAccountCount){
             throw runtime_error("Файл учётных записей повреждён: неверное число аккаунтов.");
         }
 
-        for (quint32 index = 0; index < accountCount; ++index)
-        {
+        for (quint32 index = 0; index < accountCount; ++index){
             AccountRecord account;
             readAccountRecord(stream, account);
             accounts.push_back(account);
         }
     }
-    else
-    {
+    else{
         throw runtime_error("Файл учётных записей имеет неверный формат.");
     }
 
-    if (!file.atEnd())
-    {
+    if (!file.atEnd()){
         throw runtime_error("Файл учётных записей содержит лишние или повреждённые данные.");
     }
 
     return accounts;
 }
 
-void writeAccounts(const QString& filePath, const QVector<AccountRecord>& accounts)
-{
+void writeAccounts(const QString& filePath, const QVector<AccountRecord>& accounts){
     QSaveFile file(filePath);
     file.setDirectWriteFallback(false);
 
-    if (!file.open(QIODevice::WriteOnly))
-    {
+    if (!file.open(QIODevice::WriteOnly)){
         throw runtime_error("Не удалось создать файл учётных записей.");
     }
 
@@ -254,12 +239,10 @@ void writeAccounts(const QString& filePath, const QVector<AccountRecord>& accoun
         throw runtime_error("Не удалось записать число аккаунтов.");
     }
 
-    for (const AccountRecord& account : accounts)
-    {
+    for (const AccountRecord& account : accounts){
         stream << static_cast<quint32>(account.loginBytes.size());
 
-        if (stream.status() != QDataStream::Ok)
-        {
+        if (stream.status() != QDataStream::Ok){
             file.cancelWriting();
             throw runtime_error("Не удалось записать длину логина.");
         }
@@ -294,8 +277,7 @@ bool AuthManager::isConfigured() const{
     return QFileInfo::exists(accountFilePath_);
 }
 
-void AuthManager::createAccount(const QString& login, const QString& password)
-{
+void AuthManager::createAccount(const QString& login, const QString& password){
     validateLogin(login);
     validatePassword(password);
 
@@ -322,8 +304,7 @@ void AuthManager::createAccount(const QString& login, const QString& password)
     writeAccounts(accountFilePath_, accounts);
 }
 
-bool AuthManager::verifyCredentials(const QString& login, const QString& password) const
-{
+bool AuthManager::verifyCredentials(const QString& login, const QString& password) const{
     if (!isConfigured()){
         throw runtime_error("Учётная запись ещё не создана.");
     }
@@ -340,8 +321,7 @@ bool AuthManager::verifyCredentials(const QString& login, const QString& passwor
     }
     return false;
 }
-bool AuthManager::deleteAccount(const QString& login, const QString& password)
-{
+bool AuthManager::deleteAccount(const QString& login, const QString& password){
     validateLogin(login);
 
     QVector<AccountRecord> accounts = readAccounts(accountFilePath_);
@@ -349,20 +329,16 @@ bool AuthManager::deleteAccount(const QString& login, const QString& password)
 
     for (int index = 0; index < accounts.size(); ++index){
         const AccountRecord& account = accounts.at(index);
-
         if (account.loginBytes == loginBytes){
             const QByteArray enteredHash = derivePasswordHash(password, account.salt, account.iterations);
-
             if (!constantTimeEqual(enteredHash, account.passwordHash)){
                 return false;
             }
-
             accounts.removeAt(index);
             writeAccounts(accountFilePath_, accounts);
             return true;
         }
     }
-
     return false;
 }
 } 

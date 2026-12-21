@@ -92,8 +92,7 @@ void AuthDialog::submit(){
 
         authenticatedLogin_ = login;
         accept();}
-    catch (const std::exception& error)
-    {
+    catch (const std::exception& error){
         QMessageBox::warning(this, QStringLiteral("Не удалось войти"), QString::fromUtf8(error.what()));
         passwordEdit_->clear();
         passwordEdit_->setFocus();
@@ -101,8 +100,7 @@ void AuthDialog::submit(){
 }
 
 void AuthDialog::registerAccount(){
-    if (!registrationMode_)
-    {
+    if (!registrationMode_){
         setRegistrationMode(true);
         return;
     }
