@@ -24,6 +24,10 @@ public:
 
     void add(const Book& book);
 
+    // Импорт добавляет проверенные записи, не перезаписывая существующие.
+    int importCsv(const QString& filePath);
+    int exportCsv(const QString& filePath) const;
+
     // Возвращает false, если книга с таким номером не найдена.
     bool changeTitle(int inventoryNumber, const QString& newTitle);
 

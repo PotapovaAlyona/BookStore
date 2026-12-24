@@ -19,6 +19,8 @@ signals:
 
 private slots:
     void createBooksFile();
+    void importBooks();
+    void exportBooks();
     void showExpensiveBookNumbers();
     void createSelectedFile();
     void showSelectedFile();

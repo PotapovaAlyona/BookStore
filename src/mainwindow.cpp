@@ -5,6 +5,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
+#include <QFileDialog>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QLineEdit>
@@ -41,43 +42,69 @@ QString accountDataDirectory(const QString& dataDirectory, const QString& login)
 }
 
 bool readInventoryNumber(QWidget* parent, int* inventoryNumber){
-    bool ok = false;
-    const QString text = QInputDialog::getText(parent, QStringLiteral("Инвентарный номер"), QStringLiteral("Введите инвентарный номер:"), QLineEdit::Normal, QString(), &ok);
-    if (!ok) {
-        return false;
+    QString previous = *inventoryNumber > 0 ? QString::number(*inventoryNumber) : QString();
+    while (true) {
+        bool ok = false;
+        const QString text = QInputDialog::getText(parent, QStringLiteral("Инвентарный номер"), QStringLiteral("Введите инвентарный номер:"), QLineEdit::Normal, previous, &ok);
+        if (!ok) {
+            return false;
+        }
+        previous = text;
+        bool converted = false;
+        const int value = text.trimmed().toInt(&converted);
+        if (!converted || value < 1 || value > 1000000000) {
+            QMessageBox::warning(parent, QStringLiteral("Некорректный номер"), QStringLiteral("Введите целое число от 1 до 1 000 000 000."));
+            continue;
+        }
+        *inventoryNumber = value;
+        return true;
     }
+}
 
-    bool converted = false;
-    const int value = text.trimmed().toInt(&converted);
-
-    if (!converted || value < 1 || value > 1000000000) {
-        QMessageBox::warning(parent, QStringLiteral("Некорректный номер"), QStringLiteral("Введите целое число от 1 до 1 000 000 000."));
-        return false;
+bool readTitle(QWidget* parent, QString* title, const QString& prompt, const QString& dialogTitle){
+    QString previous = *title;
+    while (true) {
+        bool ok = false;
+        const QString text = QInputDialog::getText(parent, dialogTitle, prompt, QLineEdit::Normal, previous, &ok);
+        if (!ok) {
+            return false;
+        }
+        previous = text;
+        // Используем существующую проверку названия из модели Book.
+        try {
+            Book check;
+            check.inventoryNumber = 1;
+            check.title = text;
+            check.validate();
+        } catch (const std::exception& error) {
+            QMessageBox::warning(parent, QStringLiteral("Некорректное название"), QString::fromUtf8(error.what()));
+            continue;
+        }
+        *title = text;
+        return true;
     }
-
-    *inventoryNumber = value;
-    return true;
 }
 
 bool readPrice(QWidget* parent, const QString& prompt, double* price){
-    bool ok = false;
-    QString text = QInputDialog::getText(parent, QStringLiteral("Цена"), prompt, QLineEdit::Normal, QString(), &ok);
-    if (!ok) {
-        return false;
+    QString previous;
+    while (true) {
+        bool ok = false;
+        const QString text = QInputDialog::getText(parent, QStringLiteral("Цена"), prompt, QLineEdit::Normal, previous, &ok);
+        if (!ok) {
+            return false;
+        }
+        previous = text;
+        QString normalized = text.trimmed();
+        normalized.replace(QLatin1Char(','), QLatin1Char('.'));
+        bool converted = false;
+        const double value = normalized.toDouble(&converted);
+        if (!converted || !std::isfinite(value) || value < 0.0) {
+            QMessageBox::warning(parent, QStringLiteral("Некорректная цена"), QStringLiteral("Введите конечное число, не меньшее нуля."));
+            continue;
+        }
+        *price = value;
+        return true;
     }
-
-    text = text.trimmed();
-    text.replace(',', '.');
-
-    bool converted = false;
-    const double value = text.toDouble(&converted);
-
-    if (!converted || !std::isfinite(value) || value < 0.0) {
-        QMessageBox::warning(parent, QStringLiteral("Некорректная цена"), QStringLiteral("Введите конечное число, не меньшее нуля."));
-        return false;
-    }
-    *price = value;
-    return true;
 }
 
 void showFileActionError(QWidget* parent, const std::exception& error){
@@ -193,6 +220,8 @@ void MainWindow::createInterface(){
     auto* fileMenu = menuBar()->addMenu(QStringLiteral("Файл"));
     auto* operationsMenu = menuBar()->addMenu(QStringLiteral("Операции"));
     auto* createFileAction = new QAction(QStringLiteral("Создать пустой файл"), this);
+    auto* importAction = new QAction(QStringLiteral("Импорт из CSV..."), this);
+    auto* exportAction = new QAction(QStringLiteral("Экспорт в CSV..."), this);
     auto* logoutAction = new QAction(QStringLiteral("Выйти из аккаунта"), this);
     auto* deleteAccountAction = new QAction(QStringLiteral("Удалить текущий аккаунт"), this);
     auto* addBookAction = new QAction(QStringLiteral("Добавить запись"), this);
@@ -206,6 +235,9 @@ void MainWindow::createInterface(){
     auto* removeSelectedBookAction = new QAction(QStringLiteral("Удалить выбранную книгу"), this);
 
     fileMenu->addAction(createFileAction);
+    fileMenu->addSeparator();
+    fileMenu->addAction(importAction);
+    fileMenu->addAction(exportAction);
     fileMenu->addSeparator();
     fileMenu->addAction(logoutAction);
     fileMenu->addAction(deleteAccountAction);
@@ -240,6 +272,8 @@ void MainWindow::createInterface(){
     toolBar->addAction(deleteAccountAction);
 
     connect(createFileAction, &QAction::triggered, this, &MainWindow::createBooksFile);
+    connect(importAction, &QAction::triggered, this, &MainWindow::importBooks);
+    connect(exportAction, &QAction::triggered, this, &MainWindow::exportBooks);
     connect(addBookAction, &QAction::triggered, this, &MainWindow::addBook);
     connect(searchBookAction, &QAction::triggered, this, &MainWindow::searchBook);
     connect(expensiveBooksAction, &QAction::triggered, this, &MainWindow::showExpensiveBookNumbers);
@@ -354,6 +388,42 @@ void MainWindow::createBooksFile(){
     }
 }
 
+void MainWindow::importBooks(){
+    const QString filePath = QFileDialog::getOpenFileName(this, QStringLiteral("Импорт книг"), QString(), QStringLiteral("CSV-файлы (*.csv)"));
+    if (filePath.isEmpty()) {
+        return;
+    }
+    try {
+        const int count = store_.importCsv(filePath);
+        refreshBooksTable();
+        QMessageBox::information(this, QStringLiteral("Импорт завершён"), QStringLiteral("Добавлено записей: %1.").arg(count));
+    } catch (const std::exception& error) {
+        showFileActionError(this, error);
+    }
+}
+
+void MainWindow::exportBooks(){
+    QString filePath = QFileDialog::getSaveFileName(this, QStringLiteral("Экспорт книг"), QStringLiteral("books.csv"), QStringLiteral("CSV-файлы (*.csv)"));
+    if (filePath.isEmpty()) {
+        return;
+    }
+    if (!filePath.endsWith(QStringLiteral(".csv"), Qt::CaseInsensitive)) {
+        filePath += QStringLiteral(".csv");
+        if (QFileInfo::exists(filePath)) {
+            const auto answer = QMessageBox::question(this, QStringLiteral("Подтверждение замены"), QStringLiteral("Файл уже существует. Заменить его?"), QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+            if (answer != QMessageBox::Yes) {
+                return;
+            }
+        }
+    }
+    try {
+        const int count = store_.exportCsv(filePath);
+        QMessageBox::information(this, QStringLiteral("Экспорт завершён"), QStringLiteral("Сохранено записей: %1.").arg(count));
+    } catch (const std::exception& error) {
+        showFileActionError(this, error);
+    }
+}
+
 void MainWindow::showExpensiveBookNumbers(){
     try {
         const QVector<int> numbers = store_.inventoryNumbersWithPriceAtLeast(1000.0);
@@ -394,13 +464,24 @@ void MainWindow::showSelectedFile(){
 
 void MainWindow::addBook(){
     int inventoryNumber = 0;
-    if (!readInventoryNumber(this, &inventoryNumber)) {
+    // Повторяем ввод только номера, если он уже занят.
+    try {
+        while (true) {
+            if (!readInventoryNumber(this, &inventoryNumber)) {
+                return;
+            }
+            if (!store_.findByInventoryNumber(inventoryNumber)) {
+                break;
+            }
+            QMessageBox::warning(this, QStringLiteral("Номер уже существует"), QStringLiteral("Введите другой инвентарный номер."));
+        }
+    } catch (const std::exception& error) {
+        showBookActionError(this, error);
         return;
     }
 
-    bool titleOk = false;
-    const QString title = QInputDialog::getText(this, QStringLiteral("Название книги"), QStringLiteral("Введите название книги:"), QLineEdit::Normal, QString(), &titleOk);
-    if (!titleOk) {
+    QString title;
+    if (!readTitle(this, &title, QStringLiteral("Введите название книги:"), QStringLiteral("Название книги"))) {
         return;
     }
 
@@ -503,12 +584,10 @@ void MainWindow::changeSelectedBookTitle(){
             this, booksTable_, &inventoryNumber, &oldTitle)) {
         return;
     }
-    bool ok = false;
-    const QString newTitle = QInputDialog::getText(this, QStringLiteral("Изменить название"), QStringLiteral("Введите новое название книги:"), QLineEdit::Normal, oldTitle, &ok);
-    if (!ok) {
+    QString newTitle = oldTitle;
+    if (!readTitle(this, &newTitle, QStringLiteral("Введите новое название книги:"), QStringLiteral("Изменить название"))) {
         return;
     }
-
     try {
         if (!store_.changeTitle(inventoryNumber, newTitle)) {
             QMessageBox::information(this, QStringLiteral("Книга не найдена"), QStringLiteral("Не удалось найти выбранную книгу в файле."));
